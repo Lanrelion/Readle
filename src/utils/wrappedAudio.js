@@ -29,7 +29,7 @@ export function setStoredMuted(muted) {
  * - Short UI sound effects use Web Audio API oscillators/noise so they stay
  *   sample-accurate and independent of the music bed.
  */
-export function createWrappedAudio({ onError } = {}) {
+export function createWrappedAudio({ onError, onDebug } = {}) {
   const cfg = WRAPPED_MOTION.audio;
   let ctx = null;
   let sfxGain = null;
@@ -40,8 +40,46 @@ export function createWrappedAudio({ onError } = {}) {
   let muted = getStoredMuted();
   let targetLevel = cfg.baseVolume;
   let lastPageTurnMs = 0;
+  let playCalled = false;
+  let playResult = 'not-called';
+  let lastError = null;
+  const events = [];
+
+  function record(event) {
+    const line = `${new Date().toISOString().slice(11, 23)} ${event}`;
+    events.push(line);
+    if (events.length > 16) events.shift();
+    if (typeof onDebug === 'function') {
+      onDebug(getDebugState());
+    }
+  }
+
+  function getDebugState() {
+    return {
+      storedMuted: getStoredMuted(),
+      muted,
+      started,
+      closed,
+      targetLevel,
+      playCalled,
+      playResult,
+      lastError,
+      src: musicEl?.currentSrc || musicEl?.src || cfg.loopUrl,
+      paused: musicEl ? musicEl.paused : null,
+      elMuted: musicEl ? musicEl.muted : null,
+      volume: musicEl ? Number(musicEl.volume.toFixed(3)) : null,
+      currentTime: musicEl ? Number(musicEl.currentTime.toFixed(3)) : null,
+      readyState: musicEl ? musicEl.readyState : null,
+      networkState: musicEl ? musicEl.networkState : null,
+      mediaError: musicEl?.error ? `${musicEl.error.code}:${musicEl.error.message || ''}` : null,
+      audioCtxState: ctx ? ctx.state : 'none',
+      events: [...events],
+    };
+  }
 
   function reportError(message) {
+    lastError = message;
+    record(`error: ${message}`);
     console.warn('[Wrapped Audio]', message);
     if (typeof onError === 'function') onError(message);
   }
@@ -57,6 +95,9 @@ export function createWrappedAudio({ onError } = {}) {
       const code = el.error?.code;
       reportError(`Audio failed to load (code ${code ?? 'unknown'}).`);
     });
+    el.addEventListener('playing', () => record('event: playing'));
+    el.addEventListener('canplay', () => record('event: canplay'));
+    el.addEventListener('pause', () => record('event: pause'));
     musicEl = el;
     return el;
   }
@@ -145,15 +186,35 @@ export function createWrappedAudio({ onError } = {}) {
 
     el.muted = muted;
     el.volume = muted ? 0 : Math.max(0, Math.min(1, targetLevel));
+    record(`startMusicPlayback muted=${muted} vol=${el.volume}`);
 
-    if (muted) return;
+    if (muted) {
+      playResult = 'skipped-muted';
+      record('play skipped (muted)');
+      return;
+    }
 
+    playCalled = true;
+    playResult = 'pending';
+    record('play() called');
     const playPromise = el.play();
     if (playPromise && typeof playPromise.then === 'function') {
-      playPromise.catch((err) => {
-        if (closed || muted) return;
-        reportError(`Playback blocked: ${err?.message || err}`);
-      });
+      playPromise
+        .then(() => {
+          playResult = 'resolved';
+          record('play() resolved');
+        })
+        .catch((err) => {
+          const name = err?.name || 'Error';
+          const msg = err?.message || String(err);
+          playResult = `rejected:${name}`;
+          record(`play() rejected: ${name}: ${msg}`);
+          if (closed || muted) return;
+          reportError(`Playback blocked (${name}): ${msg}`);
+        });
+    } else {
+      playResult = 'sync-no-promise';
+      record('play() returned no promise');
     }
   }
 
@@ -164,6 +225,7 @@ export function createWrappedAudio({ onError } = {}) {
     }
     started = true;
     closed = false;
+    record(`unlockAndStart initialMuted=${String(initialMuted)} resolvedMuted=${muted}`);
 
     // 1. Start HTML5 <audio> synchronously inside the user gesture
     startMusicPlayback();
@@ -396,5 +458,7 @@ export function createWrappedAudio({ onError } = {}) {
     playCoverTap,
     playBookmarkClick,
     fadeOutAndClose,
+    getDebugState,
+    getMusicElement: () => musicEl,
   };
 }

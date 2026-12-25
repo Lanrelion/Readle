@@ -7,6 +7,8 @@ import {
   paginateRecapBooks,
 } from '../../utils/wrappedRecap';
 import { WrappedCover } from './WrappedCover';
+import { WrappedFallingCoversCanvas } from './WrappedFallingCoversCanvas';
+import { WrappedStaticBackground } from './WrappedStaticBackground';
 
 function getFluidQuoteFontSize(text, isLandscape) {
   const len = String(text || '').trim().length;
@@ -1050,6 +1052,8 @@ export function WrappedRecapPage({
       style={{
         width: '100%',
         height: '100%',
+        position: 'relative',
+        overflow: 'hidden',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
@@ -1061,10 +1065,13 @@ export function WrappedRecapPage({
         textAlign: 'left',
       }}
     >
+      <WrappedStaticBackground slideId="recap" isLandscape={isLandscape} seed={data?.year || 2026} />
       {/* Header: Year + Total + Garder Mark */}
       <div
         data-motion="rise"
         style={{
+          position: 'relative',
+          zIndex: 1,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -1176,6 +1183,8 @@ export function WrappedRecapPage({
       {/* Cover Collage (never drops a book, never crops) */}
       <div
         style={{
+          position: 'relative',
+          zIndex: 1,
           flex: 1,
           minHeight: 0,
           width: '100%',
@@ -1199,6 +1208,8 @@ export function WrappedRecapPage({
       <div
         data-motion="rise"
         style={{
+          position: 'relative',
+          zIndex: 1,
           display: 'flex',
           flexDirection: 'column',
           gap: fluid ? 'clamp(0.35rem, 1cqmin, 0.85rem)' : 14,
@@ -1296,6 +1307,9 @@ export function WrappedStorySlide({
   hideControls = false,
   variant = 'portrait',
   fluid = false,
+  isPaused = false,
+  reduceMotion = false,
+  frozen = false,
 }) {
   if (!slide) return null;
   const isLandscape = fluid && variant === 'landscape';
@@ -1316,24 +1330,92 @@ export function WrappedStorySlide({
     );
   }
 
+  const wrapWithBackground = (bg, content) => (
+    <div
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        overflow: 'hidden',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {bg}
+      <div
+        style={{
+          position: 'relative',
+          zIndex: 1,
+          width: '100%',
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {content}
+      </div>
+    </div>
+  );
+
   if (slide.id === 'open') {
-    return <OpenSlide year={data.year} isLandscape={isLandscape} fluid={fluid} />;
+    return wrapWithBackground(
+      <WrappedStaticBackground slideId="open" isLandscape={isLandscape} seed={data.year || 2026} />,
+      <OpenSlide year={data.year} isLandscape={isLandscape} fluid={fluid} />
+    );
   }
 
   if (slide.id === 'number') {
-    return <NumberSlide total={data.total} isLandscape={isLandscape} fluid={fluid} />;
+    return wrapWithBackground(
+      <WrappedFallingCoversCanvas
+        books={data.recapBooks || []}
+        mode="number"
+        total={data.total}
+        isPaused={isPaused}
+        reduceMotion={reduceMotion}
+        frozen={frozen}
+        isLandscape={isLandscape}
+        seed={(data.year || 2026) + 101}
+      />,
+      <NumberSlide total={data.total} isLandscape={isLandscape} fluid={fluid} />
+    );
   }
 
   if (slide.id === 'topMonth' && data.topMonth) {
-    return <TopMonthSlide data={data} showTitles={showTitles} isLandscape={isLandscape} fluid={fluid} />;
+    const monthBooks = data.datedByMonth[data.topMonth.month]?.books || [];
+    return wrapWithBackground(
+      <WrappedFallingCoversCanvas
+        books={monthBooks}
+        mode="ambient"
+        total={monthBooks.length}
+        isPaused={isPaused}
+        reduceMotion={reduceMotion}
+        frozen={frozen}
+        isLandscape={isLandscape}
+        seed={(data.year || 2026) + 202 + data.topMonth.month}
+      />,
+      <TopMonthSlide data={data} showTitles={showTitles} isLandscape={isLandscape} fluid={fluid} />
+    );
   }
 
   if (slide.id === 'undated') {
-    return <UndatedSlide books={data.undated} showTitles={showTitles} isLandscape={isLandscape} fluid={fluid} />;
+    return wrapWithBackground(
+      <WrappedStaticBackground
+        slideId="undated"
+        books={data.undated || []}
+        isLandscape={isLandscape}
+        seed={(data.year || 2026) + 303}
+      />,
+      <UndatedSlide books={data.undated} showTitles={showTitles} isLandscape={isLandscape} fluid={fluid} />
+    );
   }
 
   if (slide.id === 'quotes') {
-    return (
+    return wrapWithBackground(
+      <WrappedStaticBackground slideId="quotes" isLandscape={isLandscape} seed={(data.year || 2026) + 404} />,
       <div
         data-slide-id="quotes"
         style={{
@@ -1384,11 +1466,26 @@ export function WrappedStorySlide({
   }
 
   if (slide.id === 'topAuthor' && data.topAuthor) {
-    return <TopAuthorSlide data={data} showTitles={showTitles} isLandscape={isLandscape} fluid={fluid} />;
+    const targetKey = normalizeAuthorKey(data.topAuthor.author);
+    const authorBooks = (data.recapBooks || []).filter(
+      (book) => normalizeAuthorKey(book.author) === targetKey
+    );
+    return wrapWithBackground(
+      <WrappedStaticBackground
+        slideId="topAuthor"
+        books={authorBooks}
+        isLandscape={isLandscape}
+        seed={(data.year || 2026) + 505}
+      />,
+      <TopAuthorSlide data={data} showTitles={showTitles} isLandscape={isLandscape} fluid={fluid} />
+    );
   }
 
   if (slide.id === 'formatSplit') {
-    return <FormatSplitSlide formatSplit={data.formatSplit} isLandscape={isLandscape} fluid={fluid} />;
+    return wrapWithBackground(
+      <WrappedStaticBackground slideId="formatSplit" isLandscape={isLandscape} seed={(data.year || 2026) + 606} />,
+      <FormatSplitSlide formatSplit={data.formatSplit} isLandscape={isLandscape} fluid={fluid} />
+    );
   }
 
   if (slide.id === 'recap') {

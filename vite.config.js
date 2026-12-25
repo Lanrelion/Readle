@@ -17,6 +17,10 @@ export default defineConfig({
       workbox: {
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,mjs}'],
+        navigateFallbackDenylist: [
+          /^\/audio\//,
+          /\.(wav|mp3|ogg|m4a|png|jpg|jpeg|webp|svg|ico|json|woff2)$/i,
+        ],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

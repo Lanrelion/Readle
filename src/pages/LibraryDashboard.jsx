@@ -157,10 +157,10 @@ export default function LibraryDashboard({ user, authReady }) {
   // Generate year options from 2020 to current year
   const currentYear = new Date().getFullYear();
   const wrappedYear = currentYear;
-  const allLibraryBooks = useLiveQuery(() => (showWrapped ? db.books.toArray() : []), [showWrapped], []);
-  const allLibraryQuotes = useLiveQuery(() => (showWrapped ? db.quotes.toArray() : []), [showWrapped], []);
+  const allLibraryBooks = useLiveQuery(() => (showWrapped ? db.books.toArray() : null), [showWrapped], null);
+  const allLibraryQuotes = useLiveQuery(() => (showWrapped ? db.quotes.toArray() : null), [showWrapped], null);
   const wrappedData = useMemo(
-    () => getWrappedData(allLibraryBooks, allLibraryQuotes, wrappedYear),
+    () => getWrappedData(allLibraryBooks || [], allLibraryQuotes || [], wrappedYear),
     [allLibraryBooks, allLibraryQuotes, wrappedYear]
   );
   const yearOptions = [];
@@ -184,7 +184,7 @@ export default function LibraryDashboard({ user, authReady }) {
         authReady={authReady}
       />
 
-      {showWrapped && (
+      {showWrapped && allLibraryBooks !== null && allLibraryQuotes !== null && (
         <WrappedStoryPlayer
           data={wrappedData}
           onClose={() => setShowWrapped(false)}

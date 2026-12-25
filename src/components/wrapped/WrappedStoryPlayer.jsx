@@ -25,9 +25,15 @@ export function WrappedStoryPlayer({ data, onClose }) {
   const [progress, setProgress] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [showTitles, setShowTitles] = useState(true);
-  const [hasStarted, setHasStarted] = useState(() => (data?.total ?? 0) === 0);
+  const [hasStarted, setHasStarted] = useState(false);
   const [isMuted, setIsMuted] = useState(getStoredMuted);
   const [audioError, setAudioError] = useState(null);
+  const audioDebugEnabled = useMemo(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('audiodebug') === '1',
+    []
+  );
+  const [audioDebug, setAudioDebug] = useState(null);
+  const [startFired, setStartFired] = useState(false);
   const [isLandscape, setIsLandscape] = useState(detectLandscape);
   const [exportJob, setExportJob] = useState(null); // { format: 'story' | 'square' }
   const [shareError, setShareError] = useState(null);
@@ -70,15 +76,31 @@ export function WrappedStoryPlayer({ data, onClose }) {
   }, []);
 
   const handleStart = useCallback(() => {
+    setStartFired(true);
     setAudioError(null);
     if (!audioRef.current) {
       audioRef.current = createWrappedAudio({
         onError: (msg) => setAudioError(msg),
+        onDebug: audioDebugEnabled ? (state) => setAudioDebug(state) : undefined,
       });
     }
     audioRef.current.unlockAndStart(isMuted);
+    if (audioDebugEnabled) {
+      window.__garderWrappedAudio = audioRef.current;
+      setAudioDebug(audioRef.current.getDebugState());
+    }
     setHasStarted(true);
-  }, [isMuted]);
+  }, [audioDebugEnabled, isMuted]);
+
+  useEffect(() => {
+    if (!audioDebugEnabled) return undefined;
+    const id = window.setInterval(() => {
+      if (audioRef.current) {
+        setAudioDebug(audioRef.current.getDebugState());
+      }
+    }, 500);
+    return () => window.clearInterval(id);
+  }, [audioDebugEnabled]);
 
   useEffect(() => () => {
     clearSfxTimers();
@@ -207,7 +229,7 @@ export function WrappedStoryPlayer({ data, onClose }) {
       if (e.key === 'Escape') {
         e.preventDefault();
         handleClose();
-      } else if (!hasStarted) {
+      } else if (!hasStarted && !isEmptyState) {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           handleStart();
@@ -222,7 +244,7 @@ export function WrappedStoryPlayer({ data, onClose }) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goNext, goPrev, handleClose, handleStart, hasStarted]);
+  }, [goNext, goPrev, handleClose, handleStart, hasStarted, isEmptyState]);
 
   // Lower music volume during quote slides and duck while user holds to pause
   useEffect(() => {
@@ -854,7 +876,7 @@ export function WrappedStoryPlayer({ data, onClose }) {
               justifyContent: 'center',
             }}
           >
-            {!hasStarted ? (
+            {!hasStarted && !isEmptyState ? (
               <div
                 onClick={(e) => e.stopPropagation()}
                 style={{
@@ -946,6 +968,9 @@ export function WrappedStoryPlayer({ data, onClose }) {
                 hideControls
                 variant={variant}
                 fluid
+                isPaused={isPaused}
+                reduceMotion={reduceMotion}
+                frozen={false}
               />
             )}
           </div>
@@ -1156,6 +1181,45 @@ export function WrappedStoryPlayer({ data, onClose }) {
         )}
       </aside>
 
+      {/* Optional ?audiodebug=1 readout */}
+      {audioDebugEnabled && (
+        <pre
+          data-audio-debug
+          style={{
+            position: 'fixed',
+            top: 8,
+            left: 8,
+            zIndex: 200,
+            maxWidth: 'min(92vw, 420px)',
+            maxHeight: '42vh',
+            overflow: 'auto',
+            margin: 0,
+            padding: '8px 10px',
+            backgroundColor: 'rgba(15, 15, 15, 0.88)',
+            color: '#e6f4ea',
+            fontFamily: 'monospace',
+            fontSize: 10,
+            lineHeight: 1.35,
+            border: '1px solid #4a5a73',
+            pointerEvents: 'auto',
+            userSelect: 'text',
+            WebkitUserSelect: 'text',
+            whiteSpace: 'pre-wrap',
+          }}
+        >
+          {JSON.stringify(
+            {
+              startFired,
+              isMuted,
+              storedMuted: getStoredMuted(),
+              ...(audioDebug || {}),
+            },
+            null,
+            2
+          )}
+        </pre>
+      )}
+
       {/* Offscreen static export stage: unchanged 1080x1920 & 1080x1080 portrait variant, no chrome */}
       {exportJob && activeSlide && (
         <div
@@ -1238,6 +1302,9 @@ export function WrappedStoryPlayer({ data, onClose }) {
                 hideControls
                 variant="portrait"
                 fluid={false}
+                isPaused
+                reduceMotion
+                frozen
               />
             </div>
           )}
