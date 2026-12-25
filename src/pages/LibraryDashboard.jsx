@@ -196,11 +196,11 @@ export default function LibraryDashboard({ user, authReady }) {
         
         {/* Page Hero Header */}
         <header className="flex flex-col gap-3 sm:gap-4 py-4 sm:py-6 border-b border-foreground-tertiary/10 mb-6 sm:mb-8">
-          <div className="flex justify-between items-center gap-2">
+          <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-2">
             <span className="text-[11px] sm:text-xs font-accent uppercase tracking-widest text-foreground-tertiary">
               {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
             </span>
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="flex items-center flex-wrap gap-2 sm:gap-3">
               <button
                 onClick={toggleTheme}
                 className="p-1.5 sm:p-2 text-foreground-tertiary hover:text-foreground transition cursor-pointer"
@@ -215,14 +215,13 @@ export default function LibraryDashboard({ user, authReady }) {
               >
                 {wrappedYear} Wrapped
               </button>
-              {(!user && localStorage.getItem('skippedAuth') === 'true') ? null : (
-                <button
-                  onClick={() => setShowAuthModal(true)}
-                  className="px-3 sm:px-4 py-1.5 sm:py-2 bg-indigo hover:bg-clay text-background text-[11px] sm:text-xs font-sans font-medium uppercase tracking-wider transition duration-300 rounded-none shadow-sm cursor-pointer whitespace-nowrap"
-                >
-                  {user ? 'Account' : 'Tap to Sync'}
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setShowAuthModal(true)}
+                className="px-3 sm:px-4 py-1.5 sm:py-2 bg-indigo hover:bg-clay text-white text-[11px] sm:text-xs font-sans font-medium uppercase tracking-wider transition duration-300 rounded-none shadow-sm cursor-pointer whitespace-nowrap"
+              >
+                {user ? 'Account' : 'Sign In'}
+              </button>
             </div>
           </div>
           

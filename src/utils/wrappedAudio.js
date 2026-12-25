@@ -41,6 +41,16 @@ export function createWrappedAudio() {
     if (ctx) return ctx;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return null;
+
+    // Request playback audio session on iOS 17+ so Wrapped audio plays smoothly
+    try {
+      if (typeof navigator !== 'undefined' && navigator.audioSession) {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch {
+      // Ignore unsupported audioSession APIs
+    }
+
     ctx = new AudioCtx();
     musicGain = ctx.createGain();
     musicGain.gain.setValueAtTime(muted ? 0 : targetLevel, ctx.currentTime);
@@ -50,6 +60,18 @@ export function createWrappedAudio() {
     sfxGain.gain.setValueAtTime(muted ? 0 : cfg.sfxVolume, ctx.currentTime);
     sfxGain.connect(ctx.destination);
     return ctx;
+  }
+
+  function unlockGestureBuffer(audioCtx) {
+    try {
+      const silent = audioCtx.createBuffer(1, 1, audioCtx.sampleRate);
+      const src = audioCtx.createBufferSource();
+      src.buffer = silent;
+      src.connect(audioCtx.destination);
+      src.start(0);
+    } catch {
+      // Ignore
+    }
   }
 
   function rampMusic(value, durationSec = cfg.duckRampSec) {
@@ -71,7 +93,7 @@ export function createWrappedAudio() {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.arrayBuffer();
       })
-      .then((arr) => audioCtx.decodeAudioData(arr))
+      .then((arr) => audioCtx.decodeAudioData(arr.slice(0)))
       .then((decoded) => {
         loopBuffer = decoded;
         return decoded;
@@ -109,21 +131,29 @@ export function createWrappedAudio() {
     const audioCtx = ensureContext();
     if (!audioCtx) return;
 
-    const wasSuspended = audioCtx.state === 'suspended';
-    if (wasSuspended) {
-      await audioCtx.resume().catch(() => {});
-    }
+    // Synchronously unlock inside the user gesture for iOS Safari / mobile Chrome
+    unlockGestureBuffer(audioCtx);
+    const resumePromise = audioCtx.state === 'suspended'
+      ? audioCtx.resume().catch(() => {})
+      : Promise.resolve();
 
     musicGain.gain.setValueAtTime(muted ? 0 : targetLevel, audioCtx.currentTime);
     sfxGain.gain.setValueAtTime(muted ? 0 : cfg.sfxVolume, audioCtx.currentTime);
 
-    // Ensure the opening slide's page-turn plays once the context is unlocked
-    if (wasSuspended && !muted && !closed && audioCtx.state === 'running') {
+    // Kick off loop fetch immediately inside the gesture flow
+    const bufferPromise = loadLoopBuffer();
+
+    await resumePromise;
+
+    if (!muted && !closed && audioCtx.state === 'running') {
       playPageTurn();
     }
 
-    const decoded = await loadLoopBuffer();
+    const decoded = await bufferPromise;
     if (decoded && !closed) {
+      if (audioCtx.state === 'suspended' && !muted) {
+        await audioCtx.resume().catch(() => {});
+      }
       startLoopNode();
     }
   }
@@ -132,13 +162,19 @@ export function createWrappedAudio() {
     muted = Boolean(nextMuted);
     setStoredMuted(muted);
     if (!ctx) return;
+    if (!muted && started && !closed && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
     rampMusic(muted ? 0 : targetLevel, cfg.duckRampSec);
     if (sfxGain) {
       sfxGain.gain.cancelScheduledValues(ctx.currentTime);
       sfxGain.gain.setValueAtTime(muted ? 0 : cfg.sfxVolume, ctx.currentTime);
     }
-    if (!muted && started && !closed && ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+    // Start loop if it finished loading while muted or failed earlier
+    if (!muted && started && !closed && !loopSource) {
+      loadLoopBuffer().then((decoded) => {
+        if (decoded && !closed && !loopSource) startLoopNode();
+      });
     }
   }
 
