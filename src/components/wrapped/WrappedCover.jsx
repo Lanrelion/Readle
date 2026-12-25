@@ -1,11 +1,12 @@
 import { hashString } from '../../utils/bookArt';
 
+// Fixed light/dark ink pairs so placeholder covers stay legible in both light and dark themes.
 const COVER_PALETTE = [
-  { bg: 'var(--color-moss)', fg: 'var(--background)' },
-  { bg: 'var(--color-clay)', fg: 'var(--background)' },
-  { bg: 'var(--color-indigo)', fg: 'var(--background)' },
-  { bg: 'var(--color-gold)', fg: 'var(--foreground)' },
-  { bg: 'var(--foreground-secondary)', fg: 'var(--background)' },
+  { bg: 'var(--color-moss)', fg: '#F5F1E8' },
+  { bg: 'var(--color-clay)', fg: '#F5F1E8' },
+  { bg: 'var(--color-indigo)', fg: '#F5F1E8' },
+  { bg: 'var(--color-gold)', fg: '#1D1B18' },
+  { bg: '#5E574E', fg: '#F5F1E8' },
 ];
 
 function getPlaceholderTone(book) {
@@ -23,8 +24,9 @@ function hasUsableCover(book) {
 
 /**
  * Renders a book cover or deterministic 2:3 placeholder without cropping.
- * Placeholder typography scales from the cover's own width via container units (`cqw`)
- * with a minimum legible size, bold heading serif title, and smaller author below.
+ * The outer wrapper uses `containerType: 'size'` so the 2:3 placeholder always
+ * gets explicit dimensions (avoiding CSS size-containment collapse in flex/grid).
+ * Typography scales from the placeholder's own width via `cqw` on a full-size inner box.
  * When `showTitles` is false, renders no text anywhere.
  */
 export function WrappedCover({ book, showTitles = true, dimmed = false }) {
@@ -36,6 +38,7 @@ export function WrappedCover({ book, showTitles = true, dimmed = false }) {
       style={{
         width: '100%',
         height: '100%',
+        containerType: usableCover ? undefined : 'size',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -60,37 +63,43 @@ export function WrappedCover({ book, showTitles = true, dimmed = false }) {
       ) : (
         <div
           style={{
+            width: 'min(100cqi, calc(100cqb * 2 / 3))',
+            height: 'min(100cqb, calc(100cqi * 3 / 2))',
             aspectRatio: '2 / 3',
-            height: '100%',
-            maxWidth: '100%',
-            maxHeight: '100%',
             containerType: 'inline-size',
             backgroundColor: tone.bg,
             color: tone.fg,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            textAlign: 'center',
-            padding: '10cqw 8cqw',
-            gap: '6cqw',
             boxSizing: 'border-box',
-            border: '1px solid color-mix(in srgb, var(--foreground) 12%, transparent)',
+            border: '1px solid rgba(29, 27, 24, 0.14)',
             boxShadow: '0 4px 12px color-mix(in srgb, var(--foreground) 14%, transparent)',
             overflow: 'hidden',
+            flexShrink: 0,
           }}
         >
           {showTitles && (
-            <>
+            <div
+              style={{
+                width: '100%',
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                textAlign: 'center',
+                padding: '10cqw 8cqw',
+                gap: '6cqw',
+                boxSizing: 'border-box',
+              }}
+            >
               <span
                 style={{
+                  width: '100%',
                   fontFamily: 'var(--font-serif)',
-                  fontSize: 'clamp(9px, 14cqw, 42px)',
-                  lineHeight: 1.12,
+                  fontSize: 'clamp(9px, 13.5cqw, 42px)',
+                  lineHeight: 1.15,
                   fontWeight: 700,
-                  maxWidth: '100%',
                   overflowWrap: 'break-word',
-                  wordBreak: 'break-word',
+                  wordBreak: 'normal',
                   hyphens: 'auto',
                 }}
               >
@@ -99,21 +108,21 @@ export function WrappedCover({ book, showTitles = true, dimmed = false }) {
               {book.author && (
                 <span
                   style={{
+                    width: '100%',
                     fontFamily: 'var(--font-accent)',
-                    fontSize: 'clamp(7px, 8.5cqw, 22px)',
-                    lineHeight: 1.2,
+                    fontSize: 'clamp(7px, 8cqw, 22px)',
+                    lineHeight: 1.25,
                     letterSpacing: '0.08em',
                     textTransform: 'uppercase',
-                    opacity: 0.88,
-                    maxWidth: '100%',
+                    opacity: 0.9,
                     overflowWrap: 'break-word',
-                    wordBreak: 'break-word',
+                    wordBreak: 'normal',
                   }}
                 >
                   {book.author}
                 </span>
               )}
-            </>
+            </div>
           )}
         </div>
       )}

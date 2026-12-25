@@ -1238,9 +1238,10 @@ export function WrappedRecapPage({
           <span
             style={{
               fontFamily: 'var(--font-accent)',
-              fontSize: fluid ? 'clamp(0.6rem, 1.4cqmin, 1rem)' : 16,
-              letterSpacing: '0.12em',
-              color: 'var(--foreground-tertiary)',
+              fontSize: fluid ? 'clamp(0.75rem, 1.85cqmin, 1.25rem)' : 20,
+              fontWeight: 500,
+              letterSpacing: '0.1em',
+              color: 'var(--foreground)',
             }}
           >
             {url}

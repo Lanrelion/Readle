@@ -303,9 +303,10 @@ function CardShell({ year, size, url, innerRef, onClick, children }) {
         <span
           style={{
             fontFamily: 'var(--font-accent)',
-            fontSize: 14,
-            letterSpacing: '0.14em',
-            color: 'var(--foreground-tertiary)',
+            fontSize: 18,
+            fontWeight: 500,
+            letterSpacing: '0.1em',
+            color: 'var(--foreground)',
           }}
         >
           {url}

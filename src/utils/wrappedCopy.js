@@ -12,9 +12,10 @@ export const WRAPPED_COPY = {
   },
   share: {
     button: 'Share',
-    recapPrimary: 'Share Recap',
-    recapAll: (count) => `Share All (${count})`,
-    square: 'Square 1:1',
+    recapPrimary: 'Share Story (9:16)',
+    recapAll: (count) => `Share All 9:16 (${count})`,
+    square: 'Share Square (1:1)',
+    squareAll: (count) => `Share All 1:1 (${count})`,
     preparing: 'Preparing…',
     error: 'Could not export image.',
   },

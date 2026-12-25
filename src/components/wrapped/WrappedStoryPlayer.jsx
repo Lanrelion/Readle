@@ -640,13 +640,19 @@ export function WrappedStoryPlayer({ data, onClose }) {
     whiteSpace: 'nowrap',
   };
 
-  const sharePrimaryLabel = isSharing
+  const sharePrimaryLabel = exportJob?.format === 'story'
     ? WRAPPED_COPY.share.preparing
     : isRecapActive
       ? (recapPages.length > 1
           ? WRAPPED_COPY.share.recapAll(recapPages.length)
           : WRAPPED_COPY.share.recapPrimary)
       : WRAPPED_COPY.share.button;
+
+  const shareSquareLabel = exportJob?.format === 'square'
+    ? WRAPPED_COPY.share.preparing
+    : recapPages.length > 1
+      ? WRAPPED_COPY.share.squareAll(recapPages.length)
+      : WRAPPED_COPY.share.square;
 
   return (
     <div
@@ -902,7 +908,7 @@ export function WrappedStoryPlayer({ data, onClose }) {
                     fontWeight: 600,
                     border: 'none',
                     backgroundColor: 'var(--color-indigo)',
-                    color: 'var(--background)',
+                    color: 'white',
                   }}
                 >
                   {WRAPPED_COPY.startScreen.button}
@@ -1098,7 +1104,7 @@ export function WrappedStoryPlayer({ data, onClose }) {
                 fontSize: isLandscape ? 12 : 11,
                 border: isRecapActive ? 'none' : '1px solid var(--border)',
                 backgroundColor: isRecapActive ? 'var(--color-indigo)' : 'var(--background)',
-                color: isRecapActive ? 'var(--background)' : 'var(--foreground)',
+                color: isRecapActive ? 'white' : 'var(--foreground)',
                 fontWeight: isRecapActive ? 600 : 500,
                 cursor: isSharing ? 'wait' : 'pointer',
                 opacity: isSharing ? 0.7 : 1,
@@ -1124,7 +1130,7 @@ export function WrappedStoryPlayer({ data, onClose }) {
                 }}
               >
                 <Square size={14} weight="light" />
-                {WRAPPED_COPY.share.square}
+                {shareSquareLabel}
               </button>
             )}
           </div>

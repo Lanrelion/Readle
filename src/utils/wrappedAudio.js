@@ -78,6 +78,7 @@ export function createWrappedAudio() {
       })
       .catch((err) => {
         console.warn('[Wrapped Audio] Could not load loop:', err);
+        loadingPromise = null;
         return null;
       });
     return loadingPromise;
@@ -108,12 +109,18 @@ export function createWrappedAudio() {
     const audioCtx = ensureContext();
     if (!audioCtx) return;
 
-    if (audioCtx.state === 'suspended') {
+    const wasSuspended = audioCtx.state === 'suspended';
+    if (wasSuspended) {
       await audioCtx.resume().catch(() => {});
     }
 
     musicGain.gain.setValueAtTime(muted ? 0 : targetLevel, audioCtx.currentTime);
     sfxGain.gain.setValueAtTime(muted ? 0 : cfg.sfxVolume, audioCtx.currentTime);
+
+    // Ensure the opening slide's page-turn plays once the context is unlocked
+    if (wasSuspended && !muted && !closed && audioCtx.state === 'running') {
+      playPageTurn();
+    }
 
     const decoded = await loadLoopBuffer();
     if (decoded && !closed) {
@@ -166,7 +173,7 @@ export function createWrappedAudio() {
       const data = buffer.getChannelData(0);
       for (let i = 0; i < sampleCount; i += 1) {
         const env = Math.sin((i / sampleCount) * Math.PI);
-        data[i] = (Math.random() * 2 - 1) * env * 0.28;
+        data[i] = (Math.random() * 2 - 1) * env * 0.45;
       }
 
       const noise = ctx.createBufferSource();
@@ -194,7 +201,7 @@ export function createWrappedAudio() {
       const gain = ctx.createGain();
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(420 + ratio * 260, now);
-      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.setValueAtTime(0.18, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
       osc.connect(gain);
       gain.connect(sfxGain);
@@ -214,7 +221,7 @@ export function createWrappedAudio() {
         const gain = ctx.createGain();
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, now + idx * 0.05);
-        gain.gain.setValueAtTime(0.14, now + idx * 0.05);
+        gain.gain.setValueAtTime(0.28, now + idx * 0.05);
         gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.55);
         osc.connect(gain);
         gain.connect(sfxGain);
@@ -236,7 +243,7 @@ export function createWrappedAudio() {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(280 + ratio * 220, now);
       osc.frequency.exponentialRampToValueAtTime(160 + ratio * 90, now + 0.055);
-      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.setValueAtTime(0.2, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
       osc.connect(gain);
       gain.connect(sfxGain);
@@ -256,7 +263,7 @@ export function createWrappedAudio() {
         const gain = ctx.createGain();
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(i === 0 ? 520 : 390, now + offset);
-        gain.gain.setValueAtTime(0.12, now + offset);
+        gain.gain.setValueAtTime(0.24, now + offset);
         gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.045);
         osc.connect(gain);
         gain.connect(sfxGain);
