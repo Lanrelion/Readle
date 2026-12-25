@@ -48,6 +48,10 @@ export const WRAPPED_COPY = {
   topAuthor: {
     headline: (author, count) => `${author} showed up ${count} times.`,
   },
+  genres: {
+    headline: (count) => `You read across ${count} genres.`,
+    subline: (taggedCount) => `from the ${taggedCount} ${taggedCount === 1 ? 'book' : 'books'} you tagged.`,
+  },
   formatSplit: {
     both: (physical, ebook) => `${physical} on paper, ${ebook} on screen.`,
     allPaper: (physical) => `All ${physical} on paper.`,

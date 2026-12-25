@@ -70,4 +70,44 @@ describe('WRAPPED_SLIDE_REGISTRY visibility rules', () => {
     const slides = getVisibleWrappedSlides(data);
     assert.equal(slides.filter((s) => s.id === 'quotes').length, 1);
   });
+
+  it('skips genres slide when 0 or 1 distinct genre exists', () => {
+    const dataZero = getWrappedData(
+      [{ id: 'b1', title: 'Book', author: 'A', type: 'physical', status: 'completed', dateCompleted: '2026-05-01T10:00:00.000Z', tags: [] }],
+      [],
+      2026,
+      refNow
+    );
+    assert.equal(getVisibleWrappedSlides(dataZero).some((s) => s.id === 'genres'), false);
+
+    const dataOne = getWrappedData(
+      [
+        { id: 'b1', title: 'Book 1', author: 'A', type: 'physical', status: 'completed', dateCompleted: '2026-05-01T10:00:00.000Z', tags: ['Fiction'] },
+        { id: 'b2', title: 'Book 2', author: 'B', type: 'ebook', status: 'completed', dateCompleted: '2026-06-01T10:00:00.000Z', tags: ['  fiction '] },
+      ],
+      [],
+      2026,
+      refNow
+    );
+    assert.equal(getVisibleWrappedSlides(dataOne).some((s) => s.id === 'genres'), false);
+  });
+
+  it('places genres slide after topAuthor and before formatSplit when 2+ distinct genres exist', () => {
+    const data = getWrappedData(
+      [
+        { id: 'b1', title: 'Book 1', author: 'Same Author', type: 'physical', status: 'completed', dateCompleted: '2026-05-01T10:00:00.000Z', tags: ['Fiction', 'History'] },
+        { id: 'b2', title: 'Book 2', author: 'Same Author', type: 'ebook', status: 'completed', dateCompleted: '2026-06-01T10:00:00.000Z', tags: ['Sci-Fi'] },
+      ],
+      [],
+      2026,
+      refNow
+    );
+    const ids = getVisibleWrappedSlides(data).map((s) => s.id);
+    const topAuthorIdx = ids.indexOf('topAuthor');
+    const genresIdx = ids.indexOf('genres');
+    const formatIdx = ids.indexOf('formatSplit');
+    assert.ok(topAuthorIdx !== -1 && genresIdx !== -1 && formatIdx !== -1);
+    assert.equal(genresIdx, topAuthorIdx + 1);
+    assert.equal(formatIdx, genresIdx + 1);
+  });
 });

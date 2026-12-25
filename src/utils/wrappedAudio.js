@@ -96,6 +96,11 @@ export function createWrappedAudio({ onError, onDebug } = {}) {
     el.setAttribute('webkit-playsinline', '');
     el.addEventListener('error', () => {
       const code = el.error?.code;
+      record(`audio element error code=${code ?? 'unknown'}`);
+      if (!closed && !muted && !usingWebAudioFallback) {
+        startWebAudioFallback();
+        return;
+      }
       reportError(`Audio failed to load (code ${code ?? 'unknown'}).`);
     });
     el.addEventListener('playing', () => record('event: playing'));

@@ -323,4 +323,53 @@ describe('getWrappedData', () => {
     assert.equal(res.recapBooks.length, 1);
     assert.equal(res.recapBooks[0].id, 'single-cw');
   });
+
+  it('genres: 0 genres returns empty array and counts all completed books as untagged', () => {
+    const books = [
+      makeBook('g0-1', '2026-02-01T10:00:00.000Z', { tags: [] }),
+      makeBook('g0-2', '2026-03-01T10:00:00.000Z'),
+    ];
+    const res = getWrappedData(books, [], 2026, refNow);
+    assert.deepEqual(res.genres, []);
+    assert.equal(res.taggedBooksCount, 0);
+    assert.equal(res.untaggedBooksCount, 2);
+  });
+
+  it('genres: 1 genre across books yields single distinct genre', () => {
+    const books = [
+      makeBook('g1-1', '2026-02-01T10:00:00.000Z', { tags: ['Fiction'] }),
+      makeBook('g1-2', '2026-03-01T10:00:00.000Z', { tags: ['  fiction '] }),
+    ];
+    const res = getWrappedData(books, [], 2026, refNow);
+    assert.deepEqual(res.genres, ['fiction']);
+    assert.equal(res.taggedBooksCount, 2);
+    assert.equal(res.untaggedBooksCount, 0);
+  });
+
+  it('genres: 5 genres with mixed tagged/untagged books and case-variant duplicates', () => {
+    const books = [
+      makeBook('g5-1', '2026-01-05T10:00:00.000Z', { tags: ['Fiction', '  History '] }),
+      makeBook('g5-2', '2026-02-05T10:00:00.000Z', { tags: ['fiction', 'SCI-FI', 'poetry'] }),
+      makeBook('g5-3', '2026-03-05T10:00:00.000Z', { tags: ['Self-Help', '  sci-fi  '] }),
+      makeBook('g5-4', '2026-04-05T10:00:00.000Z', { tags: [] }),
+      makeBook('g5-5', '2026-05-05T10:00:00.000Z'),
+    ];
+    const res = getWrappedData(books, [], 2026, refNow);
+    assert.deepEqual(res.genres, ['fiction', 'history', 'poetry', 'sci-fi', 'self-help']);
+    assert.equal(res.taggedBooksCount, 3);
+    assert.equal(res.untaggedBooksCount, 2);
+    assert.equal(res.taggedBooksCount + res.untaggedBooksCount, res.total);
+  });
+
+  it('genres: 30 distinct genres preserved without dropping any', () => {
+    const thirtyTags = Array.from({ length: 30 }, (_, i) => `Genre ${String(i + 1).padStart(2, '0')}`);
+    const books = [
+      makeBook('g30-1', '2026-01-05T10:00:00.000Z', { tags: thirtyTags.slice(0, 15) }),
+      makeBook('g30-2', '2026-02-05T10:00:00.000Z', { tags: thirtyTags.slice(15) }),
+    ];
+    const res = getWrappedData(books, [], 2026, refNow);
+    assert.equal(res.genres.length, 30);
+    assert.equal(res.taggedBooksCount, 2);
+    assert.equal(res.untaggedBooksCount, 0);
+  });
 });

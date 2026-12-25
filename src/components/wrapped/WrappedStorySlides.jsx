@@ -946,6 +946,127 @@ function TopAuthorSlide({ data, showTitles, isLandscape, fluid }) {
   );
 }
 
+function GenresSlide({ genres = [], taggedBooksCount = 0, untaggedBooksCount = 0, isLandscape, fluid }) {
+  const count = genres.length;
+  const many = count >= 14;
+  const dense = count >= 24;
+
+  const chipStyle = fluid
+    ? {
+        fontFamily: 'var(--font-sans)',
+        fontSize: dense
+          ? 'clamp(0.68rem, 1.5cqmin, 0.95rem)'
+          : many
+            ? 'clamp(0.78rem, 1.85cqmin, 1.15rem)'
+            : 'clamp(0.9rem, 2.3cqmin, 1.4rem)',
+        padding: dense
+          ? '0.32em 0.65em'
+          : many
+            ? '0.42em 0.85em'
+            : '0.52em 1.1em',
+        border: '1px solid var(--border)',
+        backgroundColor: 'color-mix(in srgb, var(--color-moss) 14%, var(--background-secondary))',
+        color: 'var(--foreground)',
+        textTransform: 'capitalize',
+        lineHeight: 1.2,
+        whiteSpace: 'nowrap',
+      }
+    : {
+        fontFamily: 'var(--font-sans)',
+        fontSize: dense ? 22 : many ? 26 : 32,
+        padding: dense ? '10px 18px' : many ? '12px 22px' : '16px 28px',
+        border: '1px solid var(--border)',
+        backgroundColor: 'color-mix(in srgb, var(--color-moss) 14%, var(--background-secondary))',
+        color: 'var(--foreground)',
+        textTransform: 'capitalize',
+        lineHeight: 1.2,
+        whiteSpace: 'nowrap',
+      };
+
+  return (
+    <div
+      data-slide-id="genres"
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        flexDirection: isLandscape && fluid ? 'row' : 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: fluid
+          ? (isLandscape ? 'clamp(1.5rem, 4.5cqi, 4rem)' : 'clamp(1rem, 3cqb, 2.25rem)')
+          : 40,
+        textAlign: isLandscape && fluid ? 'left' : 'center',
+        padding: fluid ? 'clamp(1rem, 3.5cqmin, 3rem)' : '0 24px',
+        boxSizing: 'border-box',
+      }}
+    >
+      <div
+        data-motion="rise"
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: fluid ? 'clamp(0.5rem, 1.4cqmin, 1rem)' : 14,
+          flex: isLandscape && fluid ? '0 0 38%' : '0 0 auto',
+          alignItems: isLandscape && fluid ? 'flex-start' : 'center',
+        }}
+      >
+        <h2
+          style={{
+            fontFamily: 'var(--font-serif)',
+            fontSize: fluid
+              ? (isLandscape ? 'clamp(1.9rem, 6.2cqmin, 4.5rem)' : 'clamp(2rem, 8cqi, 4.5rem)')
+              : 70,
+            fontWeight: 700,
+            lineHeight: 1.08,
+            color: 'var(--foreground)',
+            margin: 0,
+            maxWidth: fluid ? '18ch' : 840,
+          }}
+        >
+          {WRAPPED_COPY.genres.headline(count)}
+        </h2>
+
+        {untaggedBooksCount > 0 && (
+          <p
+            style={{
+              fontFamily: 'var(--font-accent)',
+              fontSize: fluid ? 'clamp(0.85rem, 2.2cqmin, 1.4rem)' : 24,
+              letterSpacing: '0.06em',
+              color: 'var(--foreground-secondary)',
+              margin: 0,
+            }}
+          >
+            {WRAPPED_COPY.genres.subline(taggedBooksCount)}
+          </p>
+        )}
+      </div>
+
+      <div
+        data-motion="rise"
+        style={{
+          flex: isLandscape && fluid ? '1 1 62%' : '0 1 auto',
+          width: '100%',
+          maxWidth: fluid ? 'min(100%, 900px)' : 920,
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: isLandscape && fluid ? 'flex-start' : 'center',
+          gap: fluid
+            ? (dense ? 'clamp(0.32rem, 0.9cqmin, 0.55rem)' : 'clamp(0.45rem, 1.2cqmin, 0.85rem)')
+            : (dense ? 12 : 16),
+        }}
+      >
+        {genres.map((genre) => (
+          <span key={genre} style={chipStyle}>
+            {genre}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function FormatSplitSlide({ formatSplit, isLandscape, fluid }) {
   const physical = formatSplit?.physical ?? 0;
   const ebook = formatSplit?.ebook ?? 0;
@@ -1065,7 +1186,7 @@ export function WrappedRecapPage({
         textAlign: 'left',
       }}
     >
-      <WrappedStaticBackground slideId="recap" isLandscape={isLandscape} seed={data?.year || 2026} />
+      <WrappedStaticBackground slideId="recap" isLandscape={isLandscape} frozen={!fluid} seed={data?.year || 2026} />
       {/* Header: Year + Total + Garder Mark */}
       <div
         data-motion="rise"
@@ -1363,7 +1484,7 @@ export function WrappedStorySlide({
 
   if (slide.id === 'open') {
     return wrapWithBackground(
-      <WrappedStaticBackground slideId="open" isLandscape={isLandscape} seed={data.year || 2026} />,
+      <WrappedStaticBackground slideId="open" isLandscape={isLandscape} frozen={frozen || reduceMotion} seed={data.year || 2026} />,
       <OpenSlide year={data.year} isLandscape={isLandscape} fluid={fluid} />
     );
   }
@@ -1389,7 +1510,7 @@ export function WrappedStorySlide({
     return wrapWithBackground(
       <WrappedFallingCoversCanvas
         books={monthBooks}
-        mode="ambient"
+        mode="stack"
         total={monthBooks.length}
         isPaused={isPaused}
         reduceMotion={reduceMotion}
@@ -1478,6 +1599,25 @@ export function WrappedStorySlide({
         seed={(data.year || 2026) + 505}
       />,
       <TopAuthorSlide data={data} showTitles={showTitles} isLandscape={isLandscape} fluid={fluid} />
+    );
+  }
+
+  if (slide.id === 'genres') {
+    return wrapWithBackground(
+      <WrappedStaticBackground
+        slideId="genres"
+        genres={data.genres || []}
+        isLandscape={isLandscape}
+        frozen={frozen || reduceMotion}
+        seed={(data.year || 2026) + 555}
+      />,
+      <GenresSlide
+        genres={data.genres || []}
+        taggedBooksCount={data.taggedBooksCount ?? 0}
+        untaggedBooksCount={data.untaggedBooksCount ?? 0}
+        isLandscape={isLandscape}
+        fluid={fluid}
+      />
     );
   }
 

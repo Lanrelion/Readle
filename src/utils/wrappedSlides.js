@@ -47,6 +47,12 @@ export const WRAPPED_SLIDE_REGISTRY = [
     isVisible: (data) => (data?.total ?? 0) > 0 && Boolean(data?.topAuthor),
   },
   {
+    id: 'genres',
+    title: 'Genres',
+    isQuotesSegment: false,
+    isVisible: (data) => (data?.total ?? 0) > 0 && (data?.genres?.length ?? 0) >= 2,
+  },
+  {
     id: 'formatSplit',
     title: 'Formats',
     isQuotesSegment: false,

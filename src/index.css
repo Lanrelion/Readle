@@ -302,3 +302,43 @@
   mix-blend-mode: soft-light; pointer-events: none; }
 .mote { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #C7A96B; pointer-events: none; }
 [data-theme='dark'] .light-shaft, .dark .light-shaft { opacity: .25; }
+
+@keyframes wrapped-speck-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.75);
+    opacity: 0.12;
+  }
+  42% {
+    transform: translate3d(var(--dx, 18px), var(--dy, -22px), 0) scale(1.65);
+    opacity: 0.92;
+  }
+  70% {
+    transform: translate3d(calc(var(--dx, 18px) * 0.4), calc(var(--dy, -22px) * -0.3), 0) scale(1.05);
+    opacity: 0.4;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.75);
+    opacity: 0.12;
+  }
+}
+
+.wrapped-speck {
+  position: absolute;
+  border-radius: 9999px;
+  background-color: var(--color-gold);
+  box-shadow: 0 0 12px 4px color-mix(in srgb, var(--color-gold) 68%, transparent);
+  will-change: transform, opacity;
+  animation: wrapped-speck-drift var(--dur, 6.5s) ease-in-out var(--delay, 0s) infinite;
+}
+
+.wrapped-speck-frozen {
+  animation: none !important;
+  opacity: 0.52;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-speck {
+    animation: none !important;
+    opacity: 0.48;
+  }
+}

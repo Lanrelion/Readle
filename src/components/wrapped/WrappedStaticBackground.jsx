@@ -13,27 +13,69 @@ function createRng(seed) {
 
 function makeSpecks(count, seed) {
   const rng = createRng(seed);
-  return Array.from({ length: count }, (_, idx) => ({
-    id: idx,
-    cx: (rng() * 96 + 2).toFixed(2),
-    cy: (rng() * 96 + 2).toFixed(2),
-    r: (0.28 + rng() * 0.55).toFixed(2),
-    opacity: (0.14 + rng() * 0.34).toFixed(2),
-  }));
+  return Array.from({ length: count }, (_, idx) => {
+    const sizePx = (3.5 + rng() * 5.5).toFixed(1);
+    const dx = ((rng() - 0.5) * 64).toFixed(1);
+    const dy = ((rng() - 0.5) * 56).toFixed(1);
+    const dur = (4.8 + rng() * 4.5).toFixed(2);
+    const delay = (-rng() * 6).toFixed(2);
+    return {
+      id: idx,
+      left: `${(rng() * 94 + 3).toFixed(2)}%`,
+      top: `${(rng() * 92 + 4).toFixed(2)}%`,
+      size: `${sizePx}px`,
+      dx: `${dx}px`,
+      dy: `${dy}px`,
+      dur: `${dur}s`,
+      delay: `${delay}s`,
+    };
+  });
+}
+
+function SpeckField({ specks, frozen }) {
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        inset: 0,
+        pointerEvents: 'none',
+      }}
+    >
+      {specks.map((s) => (
+        <span
+          key={s.id}
+          className={frozen ? 'wrapped-speck wrapped-speck-frozen' : 'wrapped-speck'}
+          style={{
+            left: s.left,
+            top: s.top,
+            width: s.size,
+            height: s.size,
+            '--dx': s.dx,
+            '--dy': s.dy,
+            '--dur': s.dur,
+            '--delay': s.delay,
+          }}
+        />
+      ))}
+    </div>
+  );
 }
 
 /**
  * Pure CSS + SVG static backgrounds for non-falling Wrapped slides.
- * Uses only brand tokens and fixed deterministic seeds — zero animation loops.
+ * Light specks on Open and Recap gently beam and drift (frozen in export/reduced-motion).
+ * Uses only brand tokens and fixed deterministic seeds.
  */
 export function WrappedStaticBackground({
   slideId,
   books = [],
+  genres = [],
   isLandscape = false,
+  frozen = false,
   seed = 2026,
 }) {
   if (slideId === 'open') {
-    const specks = makeSpecks(18, seed + 11);
+    const specks = makeSpecks(20, seed + 11);
     return (
       <div
         aria-hidden="true"
@@ -48,22 +90,7 @@ export function WrappedStaticBackground({
             'radial-gradient(ellipse 65% 55% at 50% 34%, color-mix(in srgb, var(--color-gold) 24%, transparent) 0%, color-mix(in srgb, var(--color-clay) 8%, transparent) 42%, transparent 78%)',
         }}
       >
-        <svg
-          viewBox="0 0 100 100"
-          preserveAspectRatio="xMidYMid slice"
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
-        >
-          {specks.map((s) => (
-            <circle
-              key={s.id}
-              cx={s.cx}
-              cy={s.cy}
-              r={s.r}
-              fill="var(--color-gold)"
-              opacity={s.opacity}
-            />
-          ))}
-        </svg>
+        <SpeckField specks={specks} frozen={frozen} />
       </div>
     );
   }
@@ -252,6 +279,93 @@ export function WrappedStaticBackground({
     );
   }
 
+  if (slideId === 'genres') {
+    const brandPalette = [
+      'var(--color-moss)',
+      'var(--color-clay)',
+      'var(--color-indigo)',
+      'var(--color-gold)',
+      'var(--foreground-secondary)',
+    ];
+    const spineCount = Math.min(18, Math.max(8, genres.length || 10));
+    const rng = createRng(seed + 71);
+    const spines = Array.from({ length: spineCount }, (_, idx) => {
+      const isLeaning = idx === spineCount - 1 || idx === Math.floor(spineCount * 0.45);
+      return {
+        id: idx,
+        color: brandPalette[idx % brandPalette.length],
+        height: `${58 + Math.round(rng() * 34)}%`,
+        width: `${14 + Math.round(rng() * 14)}px`,
+        tilt: isLeaning ? (idx === spineCount - 1 ? -16 : 9) : (rng() - 0.5) * 3,
+      };
+    });
+
+    return (
+      <div
+        aria-hidden="true"
+        data-wrapped-bg="genres"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          pointerEvents: 'none',
+          overflow: 'hidden',
+          zIndex: 0,
+        }}
+      >
+        {/* Static leaning spines standing on a shelf line */}
+        <div
+          style={{
+            position: 'absolute',
+            left: '6%',
+            right: '6%',
+            bottom: '10%',
+            height: isLandscape ? '36%' : '26%',
+            display: 'flex',
+            alignItems: 'flex-end',
+            justifyContent: 'center',
+            gap: 5,
+            opacity: 0.2,
+          }}
+        >
+          {spines.map((spine) => (
+            <div
+              key={spine.id}
+              style={{
+                width: spine.width,
+                height: spine.height,
+                backgroundColor: spine.color,
+                transform: `rotate(${spine.tilt}deg)`,
+                transformOrigin: 'bottom center',
+                border: '1px solid var(--border)',
+              }}
+            />
+          ))}
+        </div>
+        {/* Shelf line */}
+        <div
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: '10%',
+            height: 2,
+            backgroundColor: 'var(--color-clay)',
+            opacity: 0.4,
+          }}
+        />
+        {/* Soft center scrim so headline & chips stay crisp */}
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            background:
+              'radial-gradient(ellipse 76% 62% at 50% 45%, color-mix(in srgb, var(--background) 85%, transparent) 0%, transparent 100%)',
+          }}
+        />
+      </div>
+    );
+  }
+
   if (slideId === 'formatSplit') {
     return (
       <div
@@ -310,7 +424,7 @@ export function WrappedStaticBackground({
   }
 
   if (slideId === 'recap') {
-    const specks = makeSpecks(12, seed + 47);
+    const specks = makeSpecks(14, seed + 47);
     return (
       <div
         aria-hidden="true"
@@ -325,22 +439,7 @@ export function WrappedStaticBackground({
             'radial-gradient(ellipse 78% 72% at 50% 50%, transparent 38%, color-mix(in srgb, var(--foreground) 9%, transparent) 100%)',
         }}
       >
-        <svg
-          viewBox="0 0 100 100"
-          preserveAspectRatio="xMidYMid slice"
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
-        >
-          {specks.map((s) => (
-            <circle
-              key={s.id}
-              cx={s.cx}
-              cy={s.cy}
-              r={s.r}
-              fill="var(--color-gold)"
-              opacity={s.opacity}
-            />
-          ))}
-        </svg>
+        <SpeckField specks={specks} frozen={frozen} />
       </div>
     );
   }

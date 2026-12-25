@@ -100,6 +100,10 @@ export function getWrappedData(books = [], quotesOrYear = [], yearOrNow, maybeNo
       if (!hasUsableCover(existing) && hasUsableCover(book)) {
         existing.cover = book.cover;
       }
+      if (Array.isArray(book.tags) && book.tags.length > 0) {
+        const merged = [...(Array.isArray(existing.tags) ? existing.tags : []), ...book.tags];
+        existing.tags = merged;
+      }
       idToCanonical.set(book.id, existing);
     }
   }
@@ -204,6 +208,29 @@ export function getWrappedData(books = [], quotesOrYear = [], yearOrNow, maybeNo
     };
   }
 
+  // genres: distinct normalised tags across completed books
+  const genreMap = new Map();
+  let taggedBooksCount = 0;
+  let untaggedBooksCount = 0;
+  for (const book of recapBooks) {
+    const rawTags = Array.isArray(book.tags) ? book.tags : [];
+    const cleanedBookTags = rawTags
+      .map((tag) => String(tag || '').trim().replace(/\s+/g, ' '))
+      .filter(Boolean);
+    if (cleanedBookTags.length > 0) {
+      taggedBooksCount += 1;
+      for (const tag of cleanedBookTags) {
+        const key = tag.toLowerCase();
+        if (!genreMap.has(key)) {
+          genreMap.set(key, key);
+        }
+      }
+    } else {
+      untaggedBooksCount += 1;
+    }
+  }
+  const genres = [...genreMap.values()].sort((a, b) => a.localeCompare(b));
+
   // formatSplit: physical vs ebook among completed books
   const formatSplit = { physical: 0, ebook: 0 };
   for (const book of recapBooks) {
@@ -288,6 +315,9 @@ export function getWrappedData(books = [], quotesOrYear = [], yearOrNow, maybeNo
     undated,
     quotes: formattedQuotes,
     topAuthor,
+    genres,
+    taggedBooksCount,
+    untaggedBooksCount,
     formatSplit,
     stillReading,
     recapBooks,
