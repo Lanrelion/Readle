@@ -27,6 +27,7 @@ export function WrappedStoryPlayer({ data, onClose }) {
   const [showTitles, setShowTitles] = useState(true);
   const [hasStarted, setHasStarted] = useState(() => (data?.total ?? 0) === 0);
   const [isMuted, setIsMuted] = useState(getStoredMuted);
+  const [audioError, setAudioError] = useState(null);
   const [isLandscape, setIsLandscape] = useState(detectLandscape);
   const [exportJob, setExportJob] = useState(null); // { format: 'story' | 'square' }
   const [shareError, setShareError] = useState(null);
@@ -59,6 +60,7 @@ export function WrappedStoryPlayer({ data, onClose }) {
   }, [clearSfxTimers, onClose]);
 
   const toggleMute = useCallback(() => {
+    setAudioError(null);
     setIsMuted((prev) => {
       const next = !prev;
       setStoredMuted(next);
@@ -68,8 +70,11 @@ export function WrappedStoryPlayer({ data, onClose }) {
   }, []);
 
   const handleStart = useCallback(() => {
+    setAudioError(null);
     if (!audioRef.current) {
-      audioRef.current = createWrappedAudio();
+      audioRef.current = createWrappedAudio({
+        onError: (msg) => setAudioError(msg),
+      });
     }
     audioRef.current.unlockAndStart(isMuted);
     setHasStarted(true);
@@ -1042,6 +1047,20 @@ export function WrappedStoryPlayer({ data, onClose }) {
               width: isLandscape ? '100%' : 'auto',
             }}
           >
+            {audioError && (
+              <span
+                role="alert"
+                style={{
+                  fontFamily: 'var(--font-sans)',
+                  fontSize: 11,
+                  color: 'var(--color-clay)',
+                  textAlign: 'center',
+                }}
+              >
+                {audioError}
+              </span>
+            )}
+
             {shareError && (
               <span
                 role="alert"
