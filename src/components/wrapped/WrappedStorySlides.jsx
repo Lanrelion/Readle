@@ -1069,32 +1069,53 @@ export function WrappedRecapPage({
           alignItems: 'center',
           justifyContent: 'space-between',
           borderBottom: '1px solid var(--border)',
-          paddingBottom: fluid ? 'clamp(0.5rem, 1.4cqmin, 1.15rem)' : 18,
-          gap: fluid ? 'clamp(0.75rem, 2cqmin, 1.5rem)' : 20,
+          paddingBottom: fluid ? 'clamp(0.5rem, 1.4cqmin, 1.15rem)' : 22,
+          gap: fluid ? 'clamp(0.75rem, 2cqmin, 1.5rem)' : 24,
           flexShrink: 0,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: fluid ? 'clamp(0.75rem, 2.2cqmin, 1.75rem)' : 24, flexWrap: 'wrap' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: fluid ? 'clamp(0.75rem, 2.2cqmin, 1.75rem)' : 28,
+            flexWrap: fluid ? 'wrap' : 'nowrap',
+            minWidth: 0,
+          }}
+        >
           <h2
             style={{
               fontFamily: 'var(--font-serif)',
-              fontSize: fluid ? 'clamp(1.6rem, 4.8cqmin, 3.5rem)' : 56,
+              fontSize: fluid ? 'clamp(1.6rem, 4.8cqmin, 3.5rem)' : 52,
               fontWeight: 700,
               lineHeight: 1,
               color: 'var(--foreground)',
               margin: 0,
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
             }}
           >
             {WRAPPED_COPY.recap.headline(data.year)}
           </h2>
-          <div data-motion="recap-total" style={{ display: 'inline-flex', alignItems: 'baseline', gap: fluid ? 'clamp(0.3rem, 0.8cqmin, 0.65rem)' : 10 }}>
+          <div
+            data-motion="recap-total"
+            style={{
+              display: 'flex',
+              alignItems: 'baseline',
+              gap: fluid ? 'clamp(0.45rem, 1.1cqmin, 0.85rem)' : 14,
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+            }}
+          >
             <span
               style={{
                 fontFamily: 'var(--font-serif)',
-                fontSize: fluid ? 'clamp(2.2rem, 6.8cqmin, 4.75rem)' : 84,
+                fontSize: fluid ? 'clamp(2.2rem, 6.8cqmin, 4.75rem)' : 76,
                 fontWeight: 700,
-                lineHeight: 0.9,
+                lineHeight: 1,
+                fontVariantNumeric: 'lining-nums tabular-nums',
                 color: 'var(--foreground)',
+                display: 'inline-block',
               }}
             >
               {data.total}
@@ -1104,9 +1125,12 @@ export function WrappedRecapPage({
                 fontFamily: 'var(--font-accent)',
                 fontSize: fluid ? 'clamp(0.8rem, 2cqmin, 1.35rem)' : 22,
                 fontWeight: 500,
+                lineHeight: 1,
                 letterSpacing: '0.14em',
                 textTransform: 'uppercase',
                 color: 'var(--foreground)',
+                whiteSpace: 'nowrap',
+                display: 'inline-block',
               }}
             >
               {data.total === 1 ? 'book' : 'books'}
@@ -1115,12 +1139,21 @@ export function WrappedRecapPage({
           </div>
         </div>
 
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: fluid ? 'clamp(0.3rem, 0.8cqmin, 0.65rem)' : 10 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: fluid ? 'clamp(0.3rem, 0.8cqmin, 0.65rem)' : 10,
+            flexShrink: 0,
+            whiteSpace: 'nowrap',
+          }}
+        >
           <Books
             size={fluid ? undefined : 30}
             weight="light"
             style={{
               color: 'var(--color-indigo)',
+              flexShrink: 0,
               width: fluid ? 'clamp(1.1rem, 2.8cqmin, 2rem)' : undefined,
               height: fluid ? 'clamp(1.1rem, 2.8cqmin, 2rem)' : undefined,
             }}
@@ -1130,6 +1163,7 @@ export function WrappedRecapPage({
             style={{
               fontFamily: 'var(--font-serif)',
               fontSize: fluid ? 'clamp(1.1rem, 2.8cqmin, 2rem)' : 32,
+              lineHeight: 1,
               letterSpacing: '-0.02em',
               color: 'var(--foreground)',
             }}

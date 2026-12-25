@@ -761,7 +761,7 @@ export function WrappedStoryPlayer({ data, onClose }) {
                   type="button"
                   onClick={toggleMute}
                   aria-label={isMuted ? WRAPPED_COPY.startScreen.soundOff : WRAPPED_COPY.startScreen.soundOn}
-                  aria-pressed={isMuted}
+                  aria-pressed={!isMuted}
                   style={{
                     ...controlButtonBase,
                     width: 36,
@@ -999,7 +999,7 @@ export function WrappedStoryPlayer({ data, onClose }) {
             <button
               type="button"
               onClick={toggleMute}
-              aria-pressed={isMuted}
+              aria-pressed={!isMuted}
               style={{
                 ...controlButtonBase,
                 width: '100%',

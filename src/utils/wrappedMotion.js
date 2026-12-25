@@ -101,7 +101,7 @@ export const WRAPPED_MOTION = {
     tickIntervalMs: 50,
   },
   audio: {
-    loopUrl: '/audio/wrapped-loop.wav',
+    loopUrl: '/audio/wrapped-loop.wav?v=2',
     baseVolume: 0.55,
     quoteVolume: 0.22,
     pausedVolume: 0.1,

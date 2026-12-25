@@ -32,10 +32,13 @@ export function createWrappedAudio() {
   let loopSource = null;
   let loopBuffer = null;
   let loadingPromise = null;
+  let fallbackAudio = null;
+  let usingFallback = false;
   let started = false;
   let closed = false;
   let muted = getStoredMuted();
   let targetLevel = cfg.baseVolume;
+  let lastPageTurnMs = 0;
 
   function ensureContext() {
     if (ctx) return ctx;
@@ -74,7 +77,39 @@ export function createWrappedAudio() {
     }
   }
 
+  function startFallbackAudio() {
+    if (closed || typeof Audio === 'undefined') return;
+    try {
+      if (!fallbackAudio) {
+        fallbackAudio = new Audio(cfg.loopUrl);
+        fallbackAudio.loop = true;
+        fallbackAudio.preload = 'auto';
+      }
+      fallbackAudio.volume = muted ? 0 : Math.max(0, Math.min(1, targetLevel));
+      fallbackAudio.muted = muted;
+      usingFallback = true;
+      const playPromise = fallbackAudio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch((err) => {
+          console.warn('[Wrapped Audio] Fallback audio play blocked:', err);
+        });
+      }
+    } catch (err) {
+      console.warn('[Wrapped Audio] Fallback audio failed:', err);
+    }
+  }
+
+  function syncFallbackLevel() {
+    if (!fallbackAudio) return;
+    fallbackAudio.muted = muted;
+    fallbackAudio.volume = muted ? 0 : Math.max(0, Math.min(1, targetLevel));
+  }
+
   function rampMusic(value, durationSec = cfg.duckRampSec) {
+    if (usingFallback) {
+      syncFallbackLevel();
+      return;
+    }
     if (!ctx || !musicGain) return;
     const now = ctx.currentTime;
     musicGain.gain.cancelScheduledValues(now);
@@ -129,7 +164,10 @@ export function createWrappedAudio() {
     closed = false;
 
     const audioCtx = ensureContext();
-    if (!audioCtx) return;
+    if (!audioCtx) {
+      startFallbackAudio();
+      return;
+    }
 
     // Synchronously unlock inside the user gesture for iOS Safari / mobile Chrome
     unlockGestureBuffer(audioCtx);
@@ -150,17 +188,32 @@ export function createWrappedAudio() {
     }
 
     const decoded = await bufferPromise;
-    if (decoded && !closed) {
+    if (closed) return;
+
+    if (decoded) {
       if (audioCtx.state === 'suspended' && !muted) {
         await audioCtx.resume().catch(() => {});
       }
-      startLoopNode();
+      if (audioCtx.state === 'running') {
+        startLoopNode();
+      } else {
+        startFallbackAudio();
+      }
+    } else {
+      startFallbackAudio();
     }
   }
 
   function setMuted(nextMuted) {
     muted = Boolean(nextMuted);
     setStoredMuted(muted);
+    if (usingFallback) {
+      syncFallbackLevel();
+      if (!muted && started && !closed && fallbackAudio?.paused) {
+        fallbackAudio.play().catch(() => {});
+      }
+      return;
+    }
     if (!ctx) return;
     if (!muted && started && !closed && ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
@@ -173,7 +226,11 @@ export function createWrappedAudio() {
     // Start loop if it finished loading while muted or failed earlier
     if (!muted && started && !closed && !loopSource) {
       loadLoopBuffer().then((decoded) => {
-        if (decoded && !closed && !loopSource) startLoopNode();
+        if (decoded && !closed && !loopSource) {
+          startLoopNode();
+        } else if (!decoded && !closed) {
+          startFallbackAudio();
+        }
       });
     }
   }
@@ -186,13 +243,26 @@ export function createWrappedAudio() {
     } else {
       targetLevel = cfg.baseVolume;
     }
+    if (usingFallback) {
+      syncFallbackLevel();
+      return;
+    }
     if (ctx && !muted && !closed) {
       rampMusic(targetLevel, cfg.duckRampSec);
     }
   }
 
   function setHidden(hidden) {
-    if (!ctx || !started || closed) return;
+    if (!started || closed) return;
+    if (usingFallback && fallbackAudio) {
+      if (hidden) {
+        fallbackAudio.pause();
+      } else if (!muted) {
+        fallbackAudio.play().catch(() => {});
+      }
+      return;
+    }
+    if (!ctx) return;
     if (hidden) {
       if (ctx.state === 'running') ctx.suspend().catch(() => {});
     } else if (!muted && ctx.state === 'suspended') {
@@ -202,6 +272,9 @@ export function createWrappedAudio() {
 
   function playPageTurn() {
     if (!started || muted || closed || !ctx || !sfxGain || ctx.state !== 'running') return;
+    const nowMs = Date.now();
+    if (nowMs - lastPageTurnMs < 120) return;
+    lastPageTurnMs = nowMs;
     try {
       const dur = 0.14;
       const sampleCount = Math.floor(ctx.sampleRate * dur);
@@ -314,6 +387,16 @@ export function createWrappedAudio() {
   function fadeOutAndClose() {
     if (closed) return;
     closed = true;
+    if (fallbackAudio) {
+      try {
+        fallbackAudio.pause();
+        fallbackAudio.src = '';
+      } catch {
+        // Ignore
+      }
+      fallbackAudio = null;
+      usingFallback = false;
+    }
     if (!ctx) return;
 
     try {

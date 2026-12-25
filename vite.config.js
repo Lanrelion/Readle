@@ -47,7 +47,7 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: /\/audio\/.*\.(wav|mp3|ogg|m4a)$/i,
+            urlPattern: /\/audio\/.*\.(wav|mp3|ogg|m4a)(\?.*)?$/i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'wrapped-audio-cache',
