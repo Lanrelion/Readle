@@ -34,6 +34,9 @@ export function createWrappedAudio({ onError, onDebug } = {}) {
   let ctx = null;
   let sfxGain = null;
   let musicEl = null;
+  let musicGain = null;
+  let loopSource = null;
+  let usingWebAudioFallback = false;
   let fadeRaf = null;
   let started = false;
   let closed = false;
@@ -153,10 +156,50 @@ export function createWrappedAudio({ onError, onDebug } = {}) {
     }
 
     ctx = new AudioCtx();
+    musicGain = ctx.createGain();
+    musicGain.gain.setValueAtTime(muted ? 0 : targetLevel, ctx.currentTime);
+    musicGain.connect(ctx.destination);
+
     sfxGain = ctx.createGain();
     sfxGain.gain.setValueAtTime(muted ? 0 : cfg.sfxVolume, ctx.currentTime);
     sfxGain.connect(ctx.destination);
     return ctx;
+  }
+
+  function startWebAudioFallback() {
+    if (closed || muted || usingWebAudioFallback || loopSource) return;
+    const audioCtx = ensureContext();
+    if (!audioCtx || !musicGain) return;
+    usingWebAudioFallback = true;
+    record('starting WebAudio fallback');
+
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+
+    fetch(cfg.loopUrl, { cache: 'reload' })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then((arr) => audioCtx.decodeAudioData(arr.slice(0)))
+      .then((decoded) => {
+        if (closed || muted || loopSource) return;
+        const src = audioCtx.createBufferSource();
+        src.buffer = decoded;
+        src.loop = true;
+        src.connect(musicGain);
+        src.start(0);
+        loopSource = src;
+        playResult = 'resolved-webaudio';
+        lastError = null;
+        if (typeof onError === 'function') onError(null);
+        record('WebAudio fallback playing');
+      })
+      .catch((err) => {
+        usingWebAudioFallback = false;
+        reportError(`Audio fallback failed: ${err?.message || err}`);
+      });
   }
 
   function unlockSfxContext() {
@@ -210,6 +253,10 @@ export function createWrappedAudio({ onError, onDebug } = {}) {
           playResult = `rejected:${name}`;
           record(`play() rejected: ${name}: ${msg}`);
           if (closed || muted) return;
+          if (name === 'NotSupportedError') {
+            startWebAudioFallback();
+            return;
+          }
           reportError(`Playback blocked (${name}): ${msg}`);
         });
     } else {
@@ -264,6 +311,10 @@ export function createWrappedAudio({ onError, onDebug } = {}) {
       sfxGain.gain.cancelScheduledValues(ctx.currentTime);
       sfxGain.gain.setValueAtTime(muted ? 0 : cfg.sfxVolume, ctx.currentTime);
     }
+    if (ctx && musicGain) {
+      musicGain.gain.cancelScheduledValues(ctx.currentTime);
+      musicGain.gain.setValueAtTime(muted ? 0 : targetLevel, ctx.currentTime);
+    }
   }
 
   function setContextLevel({ isQuote = false, isPaused = false } = {}) {
@@ -276,6 +327,12 @@ export function createWrappedAudio({ onError, onDebug } = {}) {
     }
     if (musicEl && !muted && !closed) {
       rampMusicVolume(targetLevel, cfg.duckRampSec);
+    }
+    if (ctx && musicGain && !muted && !closed) {
+      const now = ctx.currentTime;
+      musicGain.gain.cancelScheduledValues(now);
+      musicGain.gain.setValueAtTime(musicGain.gain.value, now);
+      musicGain.gain.linearRampToValueAtTime(Math.max(0, targetLevel), now + cfg.duckRampSec);
     }
   }
 
@@ -442,8 +499,16 @@ export function createWrappedAudio({ onError, onDebug } = {}) {
 
     if (!ctx) return;
     const refCtx = ctx;
+    const refLoop = loopSource;
+    loopSource = null;
     ctx = null;
+    musicGain = null;
     sfxGain = null;
+    try {
+      refLoop?.stop();
+    } catch {
+      // Ignore
+    }
     refCtx.close().catch(() => {});
   }
 
