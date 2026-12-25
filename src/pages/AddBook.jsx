@@ -12,6 +12,7 @@ import { syncLocalToCloud } from '../services/syncService';
 import { supabase } from '../services/supabase';
 import { TagInput } from '../components/TagInput';
 import { recommendPatchForStatus } from '../utils/recommend';
+import { dateCompletedForStatus } from '../utils/bookStatus';
 
 export default function AddBook() {
   const navigate = useNavigate();
@@ -232,7 +233,7 @@ export default function AddBook() {
         recommendPrompted: false,
         cover: formData.cover,
         dateAdded: new Date().toISOString(),
-        dateCompleted: formData.status === 'completed' ? new Date().toISOString() : null,
+        dateCompleted: dateCompletedForStatus(formData.status),
         metadata: { totalPages: parseInt(formData.totalPages) || null },
         progress: formData.status === 'completed'
           ? { type: 'pages', value: `${formData.totalPages || '?'}/${formData.totalPages || '?'}` }

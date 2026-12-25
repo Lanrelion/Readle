@@ -7,6 +7,7 @@ import EbookReader from './pages/EbookReader';
 import QuotesList from './pages/QuotesList';
 import { Terms } from './pages/Terms';
 import { ExplorePage } from './pages/ExplorePage';
+import { WrappedPreview } from './pages/WrappedPreview';
 import { useTheme } from './hooks/useTheme';
 import { OfflineBanner } from './components/OfflineBanner';
 import { AuthModal } from './components/AuthModal';
@@ -35,7 +36,7 @@ function App() {
   useEffect(() => {
     // One-time cleanup for existing users who have seed books
     removeSeedBooks();
-    
+
     // Repair any missing base64 covers from downloaded blobs
     repairMissingCovers();
   }, []);
@@ -204,6 +205,7 @@ function App() {
         <Route path="/explore" element={<ExplorePage />} />
         <Route path="/quotes" element={<QuotesList />} />
         <Route path="/terms" element={<Terms />} />
+        <Route path="/wrapped-preview" element={<WrappedPreview />} />
       </Routes>
     </Router>
   );

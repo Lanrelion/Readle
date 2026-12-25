@@ -11,6 +11,7 @@ import { getQuoteTheme } from '../utils/quoteColors';
 import { TagInput } from '../components/TagInput';
 import { titleToColor } from '../utils/colorUtils';
 import { recommendPatchForStatus } from '../utils/recommend';
+import { dateCompletedForStatus } from '../utils/bookStatus';
 import { RecommendPrompt } from '../components/RecommendPrompt';
 import { RatingAndRecommend } from '../components/RatingAndRecommend';
 import gsap from 'gsap';
@@ -312,7 +313,7 @@ export default function BookDetail() {
     const statusUpdate = {
       status: 'completed',
       ...recommendPatchForStatus('completed'),
-      dateCompleted: new Date().toISOString(),
+      dateCompleted: dateCompletedForStatus('completed', book.dateCompleted),
       progress: { 
         ...book.progress,
         type: currentProgressType, 
@@ -358,6 +359,7 @@ export default function BookDetail() {
       },
       status: 'reading',
       ...recommendPatchForStatus('reading'),
+      dateCompleted: dateCompletedForStatus('reading', book.dateCompleted),
       updatedAt: new Date().toISOString(),
       synced: 0
     };

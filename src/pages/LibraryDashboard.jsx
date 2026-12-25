@@ -7,6 +7,8 @@ import BookCard from '../components/BookCard';
 import Navigation from '../components/Navigation';
 import gsap from 'gsap';
 import { AuthModal } from '../components/AuthModal';
+import { getWrappedData } from '../utils/wrappedData';
+import { WrappedStoryPlayer } from '../components/wrapped/WrappedStoryPlayer';
 
 export default function LibraryDashboard({ user, authReady }) {
   const { isDark, toggleTheme } = useTheme();
@@ -15,6 +17,7 @@ export default function LibraryDashboard({ user, authReady }) {
   const [filterType, setFilterType] = useState(() => localStorage.getItem('formatFilter') || 'all');
   const [dateFilter, setDateFilter] = useState(() => localStorage.getItem('dateFilter') || 'all');
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showWrapped, setShowWrapped] = useState(false);
   const [activeTagFilter, setActiveTagFilter] = useState(null);
   const dashboardRef = useRef(null);
 
@@ -153,6 +156,13 @@ export default function LibraryDashboard({ user, authReady }) {
 
   // Generate year options from 2020 to current year
   const currentYear = new Date().getFullYear();
+  const wrappedYear = currentYear;
+  const allLibraryBooks = useLiveQuery(() => (showWrapped ? db.books.toArray() : []), [showWrapped], []);
+  const allLibraryQuotes = useLiveQuery(() => (showWrapped ? db.quotes.toArray() : []), [showWrapped], []);
+  const wrappedData = useMemo(
+    () => getWrappedData(allLibraryBooks, allLibraryQuotes, wrappedYear),
+    [allLibraryBooks, allLibraryQuotes, wrappedYear]
+  );
   const yearOptions = [];
   for (let year = currentYear; year >= 2020; year--) {
     yearOptions.push(
@@ -174,6 +184,13 @@ export default function LibraryDashboard({ user, authReady }) {
         authReady={authReady}
       />
 
+      {showWrapped && (
+        <WrappedStoryPlayer
+          data={wrappedData}
+          onClose={() => setShowWrapped(false)}
+        />
+      )}
+
       {/* Main Page Sandbox */}
       <div ref={dashboardRef} className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 lg:pt-0 lg:px-12 max-w-7xl w-full">
         
@@ -190,6 +207,13 @@ export default function LibraryDashboard({ user, authReady }) {
                 aria-label="Toggle dark mode"
               >
                 {isDark ? <Sun size={18} weight="thin" /> : <Moon size={18} weight="thin" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowWrapped(true)}
+                className="px-3 sm:px-4 py-1.5 sm:py-2 border border-foreground-tertiary/30 hover:border-indigo text-foreground text-[11px] sm:text-xs font-sans font-medium uppercase tracking-wider transition duration-300 rounded-none cursor-pointer whitespace-nowrap"
+              >
+                {wrappedYear} Wrapped
               </button>
               {(!user && localStorage.getItem('skippedAuth') === 'true') ? null : (
                 <button

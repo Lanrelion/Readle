@@ -8,6 +8,7 @@ import { useTheme } from '../hooks/useTheme';
 import { PDFReader } from '../components/PDFReader';
 import { pushBook, syncLocalToCloud } from '../services/syncService';
 import { recommendPatchForStatus } from '../utils/recommend';
+import { dateCompletedForStatus } from '../utils/bookStatus';
 
 
 
@@ -157,6 +158,7 @@ export default function EbookReader() {
         };
         if (currentBook.status !== 'completed') {
           updateData.status = 'reading';
+          updateData.dateCompleted = dateCompletedForStatus('reading', currentBook.dateCompleted);
           Object.assign(updateData, recommendPatchForStatus('reading'));
         }
         
@@ -474,6 +476,7 @@ export default function EbookReader() {
       const newStatus = currentPage === totalPages ? 'completed' : 'reading';
       const updateData = {
         status: newStatus,
+        dateCompleted: dateCompletedForStatus(newStatus, currentBook.dateCompleted),
         ...recommendPatchForStatus(newStatus),
         progress: {
           type: 'pages',

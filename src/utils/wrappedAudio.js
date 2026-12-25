@@ -1,0 +1,309 @@
+import { WRAPPED_MOTION } from './wrappedMotion';
+
+export const WRAPPED_MUTED_KEY = 'garder-wrapped-muted';
+
+export function getStoredMuted() {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(WRAPPED_MUTED_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function setStoredMuted(muted) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(WRAPPED_MUTED_KEY, muted ? 'true' : 'false');
+  } catch {
+    // Ignore storage quota/privacy mode failures
+  }
+}
+
+/**
+ * Self-contained Web Audio controller for Wrapped (in-app only, zero analytics).
+ * Lazy-loads the music loop only when unlocked by the user's tap on the start screen.
+ */
+export function createWrappedAudio() {
+  const cfg = WRAPPED_MOTION.audio;
+  let ctx = null;
+  let musicGain = null;
+  let sfxGain = null;
+  let loopSource = null;
+  let loopBuffer = null;
+  let loadingPromise = null;
+  let started = false;
+  let closed = false;
+  let muted = getStoredMuted();
+  let targetLevel = cfg.baseVolume;
+
+  function ensureContext() {
+    if (ctx) return ctx;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    ctx = new AudioCtx();
+    musicGain = ctx.createGain();
+    musicGain.gain.setValueAtTime(muted ? 0 : targetLevel, ctx.currentTime);
+    musicGain.connect(ctx.destination);
+
+    sfxGain = ctx.createGain();
+    sfxGain.gain.setValueAtTime(muted ? 0 : cfg.sfxVolume, ctx.currentTime);
+    sfxGain.connect(ctx.destination);
+    return ctx;
+  }
+
+  function rampMusic(value, durationSec = cfg.duckRampSec) {
+    if (!ctx || !musicGain) return;
+    const now = ctx.currentTime;
+    musicGain.gain.cancelScheduledValues(now);
+    musicGain.gain.setValueAtTime(musicGain.gain.value, now);
+    musicGain.gain.linearRampToValueAtTime(Math.max(0, value), now + durationSec);
+  }
+
+  async function loadLoopBuffer() {
+    if (loopBuffer) return loopBuffer;
+    if (loadingPromise) return loadingPromise;
+    const audioCtx = ensureContext();
+    if (!audioCtx) return null;
+
+    loadingPromise = fetch(cfg.loopUrl)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then((arr) => audioCtx.decodeAudioData(arr))
+      .then((decoded) => {
+        loopBuffer = decoded;
+        return decoded;
+      })
+      .catch((err) => {
+        console.warn('[Wrapped Audio] Could not load loop:', err);
+        return null;
+      });
+    return loadingPromise;
+  }
+
+  function startLoopNode() {
+    if (closed || !ctx || !loopBuffer || loopSource) return;
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = loopBuffer;
+      src.loop = true;
+      src.connect(musicGain);
+      src.start(0);
+      loopSource = src;
+    } catch {
+      // Ignore if context is suspended or torn down
+    }
+  }
+
+  async function unlockAndStart(initialMuted) {
+    if (typeof initialMuted === 'boolean') {
+      muted = initialMuted;
+      setStoredMuted(muted);
+    }
+    started = true;
+    closed = false;
+
+    const audioCtx = ensureContext();
+    if (!audioCtx) return;
+
+    if (audioCtx.state === 'suspended') {
+      await audioCtx.resume().catch(() => {});
+    }
+
+    musicGain.gain.setValueAtTime(muted ? 0 : targetLevel, audioCtx.currentTime);
+    sfxGain.gain.setValueAtTime(muted ? 0 : cfg.sfxVolume, audioCtx.currentTime);
+
+    const decoded = await loadLoopBuffer();
+    if (decoded && !closed) {
+      startLoopNode();
+    }
+  }
+
+  function setMuted(nextMuted) {
+    muted = Boolean(nextMuted);
+    setStoredMuted(muted);
+    if (!ctx) return;
+    rampMusic(muted ? 0 : targetLevel, cfg.duckRampSec);
+    if (sfxGain) {
+      sfxGain.gain.cancelScheduledValues(ctx.currentTime);
+      sfxGain.gain.setValueAtTime(muted ? 0 : cfg.sfxVolume, ctx.currentTime);
+    }
+    if (!muted && started && !closed && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+  }
+
+  function setContextLevel({ isQuote = false, isPaused = false } = {}) {
+    if (isPaused) {
+      targetLevel = cfg.pausedVolume;
+    } else if (isQuote) {
+      targetLevel = cfg.quoteVolume;
+    } else {
+      targetLevel = cfg.baseVolume;
+    }
+    if (ctx && !muted && !closed) {
+      rampMusic(targetLevel, cfg.duckRampSec);
+    }
+  }
+
+  function setHidden(hidden) {
+    if (!ctx || !started || closed) return;
+    if (hidden) {
+      if (ctx.state === 'running') ctx.suspend().catch(() => {});
+    } else if (!muted && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+  }
+
+  function playPageTurn() {
+    if (!started || muted || closed || !ctx || !sfxGain || ctx.state !== 'running') return;
+    try {
+      const dur = 0.14;
+      const sampleCount = Math.floor(ctx.sampleRate * dur);
+      const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < sampleCount; i += 1) {
+        const env = Math.sin((i / sampleCount) * Math.PI);
+        data[i] = (Math.random() * 2 - 1) * env * 0.28;
+      }
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(650, ctx.currentTime);
+      filter.frequency.exponentialRampToValueAtTime(1400, ctx.currentTime + dur);
+      filter.Q.value = 1.4;
+
+      noise.connect(filter);
+      filter.connect(sfxGain);
+      noise.start();
+    } catch {
+      // Ignore SFX errors
+    }
+  }
+
+  function playCountTick(ratio = 0) {
+    if (!started || muted || closed || !ctx || !sfxGain || ctx.state !== 'running') return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(420 + ratio * 260, now);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+      osc.connect(gain);
+      gain.connect(sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.045);
+    } catch {
+      // Ignore SFX errors
+    }
+  }
+
+  function playLandingChime() {
+    if (!started || muted || closed || !ctx || !sfxGain || ctx.state !== 'running') return;
+    try {
+      const now = ctx.currentTime;
+      [523.25, 659.25].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.05);
+        gain.gain.setValueAtTime(0.14, now + idx * 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.05 + 0.55);
+        osc.connect(gain);
+        gain.connect(sfxGain);
+        osc.start(now + idx * 0.05);
+        osc.stop(now + idx * 0.05 + 0.6);
+      });
+    } catch {
+      // Ignore SFX errors
+    }
+  }
+
+  function playCoverTap(index = 0, total = 1) {
+    if (!started || muted || closed || !ctx || !sfxGain || ctx.state !== 'running') return;
+    try {
+      const now = ctx.currentTime;
+      const ratio = total > 1 ? index / (total - 1) : 0;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(280 + ratio * 220, now);
+      osc.frequency.exponentialRampToValueAtTime(160 + ratio * 90, now + 0.055);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc.connect(gain);
+      gain.connect(sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.065);
+    } catch {
+      // Ignore SFX errors
+    }
+  }
+
+  function playBookmarkClick() {
+    if (!started || muted || closed || !ctx || !sfxGain || ctx.state !== 'running') return;
+    try {
+      const now = ctx.currentTime;
+      [0, 0.06].forEach((offset, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(i === 0 ? 520 : 390, now + offset);
+        gain.gain.setValueAtTime(0.12, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.045);
+        osc.connect(gain);
+        gain.connect(sfxGain);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.05);
+      });
+    } catch {
+      // Ignore SFX errors
+    }
+  }
+
+  function fadeOutAndClose() {
+    if (closed) return;
+    closed = true;
+    if (!ctx) return;
+
+    try {
+      rampMusic(0, cfg.fadeOutSec);
+      const refCtx = ctx;
+      const refSource = loopSource;
+      loopSource = null;
+      window.setTimeout(() => {
+        try {
+          refSource?.stop();
+        } catch {
+          // Ignore
+        }
+        refCtx.close().catch(() => {});
+      }, Math.round(cfg.fadeOutSec * 1000) + 50);
+    } catch {
+      ctx.close().catch(() => {});
+    }
+    ctx = null;
+    musicGain = null;
+    sfxGain = null;
+  }
+
+  return {
+    unlockAndStart,
+    setMuted,
+    setContextLevel,
+    setHidden,
+    playPageTurn,
+    playCountTick,
+    playLandingChime,
+    playCoverTap,
+    playBookmarkClick,
+    fadeOutAndClose,
+  };
+}
