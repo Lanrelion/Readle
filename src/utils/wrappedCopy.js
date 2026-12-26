@@ -9,6 +9,7 @@ export const WRAPPED_COPY = {
     button: 'Start your Wrapped',
     soundOn: 'Sound on',
     soundOff: 'Sound off',
+    privacy: 'Garder only counts how many people open and share Wrapped, never who you are or what you read.',
   },
   share: {
     button: 'Share',

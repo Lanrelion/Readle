@@ -3,6 +3,7 @@ import { Books, Export, Eye, EyeSlash, SpeakerHigh, SpeakerSlash, Square, X } fr
 import { gsap, prefersReducedMotion } from '../../utils/gsapSetup';
 import { createWrappedAudio, getStoredMuted, setStoredMuted } from '../../utils/wrappedAudio';
 import { WRAPPED_COPY } from '../../utils/wrappedCopy';
+import { wrappedCounters } from '../../utils/wrappedCounters';
 import { WRAPPED_MOTION } from '../../utils/wrappedMotion';
 import { buildQuoteSlides } from '../../utils/wrappedQuotes';
 import { paginateRecapBooks } from '../../utils/wrappedRecap';
@@ -78,6 +79,7 @@ export function WrappedStoryPlayer({ data, onClose }) {
   const handleStart = useCallback(() => {
     setStartFired(true);
     setAudioError(null);
+    wrappedCounters.record('wrapped_opened');
     if (!audioRef.current) {
       audioRef.current = createWrappedAudio({
         onError: (msg) => setAudioError(msg),
@@ -127,6 +129,23 @@ export function WrappedStoryPlayer({ data, onClose }) {
   const isFinalRecapPage = isRecapActive && safeRecapIndex >= recapPages.length - 1;
   const activeQuoteSlide = isQuotesActive ? quoteSlides[safeQuoteIndex] : null;
   const activeRecapPage = isRecapActive ? recapPages[safeRecapIndex] : null;
+
+  // Flush queued anonymous counters on mount and whenever connectivity returns
+  useEffect(() => {
+    void wrappedCounters.flush();
+    const onOnline = () => {
+      void wrappedCounters.flush();
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, []);
+
+  // Record wrapped_completed once per day when the reader reaches the last slide
+  useEffect(() => {
+    if (hasStarted && isFinalRecapPage) {
+      wrappedCounters.record('wrapped_completed');
+    }
+  }, [hasStarted, isFinalRecapPage]);
 
   const variant = isLandscape ? 'landscape' : 'portrait';
 
@@ -336,6 +355,7 @@ export function WrappedStoryPlayer({ data, onClose }) {
   const handleShare = (format = 'story') => {
     if (exportJob || isEmptyState || !activeSlide) return;
     setShareError(null);
+    wrappedCounters.record(isRecapActive ? 'share_recap' : 'share_slide');
     skipActiveAnimation();
     setExportJob({ format });
   };
@@ -956,6 +976,19 @@ export function WrappedStoryPlayer({ data, onClose }) {
                   {isMuted ? <SpeakerSlash size={16} weight="light" /> : <SpeakerHigh size={16} weight="light" />}
                   {isMuted ? WRAPPED_COPY.startScreen.soundOff : WRAPPED_COPY.startScreen.soundOn}
                 </button>
+
+                <p
+                  style={{
+                    fontFamily: 'var(--font-sans)',
+                    fontSize: 'clamp(0.72rem, 1.8cqmin, 0.88rem)',
+                    lineHeight: 1.45,
+                    color: 'var(--foreground-tertiary)',
+                    maxWidth: '38ch',
+                    margin: '0 auto',
+                  }}
+                >
+                  {WRAPPED_COPY.startScreen.privacy}
+                </p>
               </div>
             ) : (
               <WrappedStorySlide
